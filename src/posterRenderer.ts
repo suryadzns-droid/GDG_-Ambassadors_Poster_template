@@ -67,16 +67,16 @@ function getTintedFrameCanvas(
     const imgData = octx.getImageData(0, 0, width, height);
     const data = imgData.data;
     const { r: tr, g: tg, b: tb } = hexToRgb(themeColor);
-    const darkR = tr * 0.58;
-    const darkG = tg * 0.58;
-    const darkB = tb * 0.58;
+    const darkR = tr * 0.7;
+    const darkG = tg * 0.7;
+    const darkB = tb * 0.7;
 
     for (let i = 0; i < data.length; i += 4) {
       const lum = (0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]) / 255;
-      const boost = Math.min(1.45, Math.max(0.35, lum * 2.1));
-      data[i] = Math.min(255, Math.round(darkR * boost + lum * 26));
-      data[i + 1] = Math.min(255, Math.round(darkG * boost + lum * 26));
-      data[i + 2] = Math.min(255, Math.round(darkB * boost + lum * 26));
+      const boost = Math.min(1.5, Math.max(0.45, lum * 2.15));
+      data[i] = Math.min(255, Math.round(darkR * boost + lum * 20));
+      data[i + 1] = Math.min(255, Math.round(darkG * boost + lum * 20));
+      data[i + 2] = Math.min(255, Math.round(darkB * boost + lum * 20));
     }
     octx.putImageData(imgData, 0, 0);
   }
@@ -473,35 +473,42 @@ function measureEventPillWidth(ctx: CanvasRenderingContext2D, label: string, val
   return Math.ceil(22 + 24 + 10 + textW + 22);
 }
 
-function drawGridAmbassadorCard(
+interface GlowingCardOptions {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  pad: number;
+  outerRadius: number;
+  innerRadius: number;
+  themeColor: string;
+  framing: ImageFraming;
+  placeholderLabel: string;
+}
+
+function drawGlowingPortraitCard(
   ctx: CanvasRenderingContext2D,
   assets: PosterAssets,
-  ambassador: AmbassadorEntry,
   photo: HTMLImageElement | null,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  themeColor: string,
-  placeholderLabel: string,
+  opts: GlowingCardOptions,
 ) {
-  const radius = 18;
-  const pad = 12;
+  const { x, y, w, h, pad, outerRadius, innerRadius, themeColor, framing, placeholderLabel } =
+    opts;
 
   ctx.save();
-  ctx.shadowColor = rgba(themeColor, 0.25);
-  ctx.shadowBlur = 24;
+  ctx.shadowColor = rgba(themeColor, 0.3);
+  ctx.shadowBlur = 26;
   ctx.shadowOffsetX = 4;
-  ctx.shadowOffsetY = 4;
+  ctx.shadowOffsetY = 5;
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
-  ctx.roundRect(x, y, w, h, radius);
+  ctx.roundRect(x, y, w, h, outerRadius);
   ctx.fill();
   ctx.restore();
 
   ctx.save();
   ctx.beginPath();
-  ctx.roundRect(x, y, w, h, radius);
+  ctx.roundRect(x, y, w, h, outerRadius);
   ctx.clip();
   const frameCanvas = getTintedFrameCanvas(assets.cardFrameGreen, themeColor, w, h);
   ctx.drawImage(frameCanvas, x, y, w, h);
@@ -514,14 +521,40 @@ function drawGridAmbassadorCard(
 
   ctx.save();
   ctx.beginPath();
-  ctx.roundRect(px, py, pw, ph, 6);
+  ctx.roundRect(px, py, pw, ph, innerRadius);
   ctx.clip();
   if (photo) {
-    drawImageCover(ctx, photo, px, py, pw, ph, ambassador.framing);
+    drawImageCover(ctx, photo, px, py, pw, ph, framing);
   } else {
     drawPhotoPlaceholder(ctx, px, py, pw, ph, placeholderLabel);
   }
   ctx.restore();
+}
+
+function drawGridAmbassadorCard(
+  ctx: CanvasRenderingContext2D,
+  assets: PosterAssets,
+  ambassador: AmbassadorEntry,
+  photo: HTMLImageElement | null,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  themeColor: string,
+  placeholderLabel: string,
+) {
+  drawGlowingPortraitCard(ctx, assets, photo, {
+    x,
+    y,
+    w,
+    h,
+    pad: 12,
+    outerRadius: 18,
+    innerRadius: 6,
+    themeColor,
+    framing: ambassador.framing,
+    placeholderLabel,
+  });
 
   const centerX = x + w / 2;
   let textY = y + h + 14;
@@ -657,43 +690,19 @@ function renderOneAmbassador(
   const cardY = 610;
   const cardW = 497;
   const cardH = 571;
-  const borderW = 13;
-  const radius = 20;
 
-  ctx.save();
-  ctx.shadowColor = rgba(tabData.themeColor, 0.24);
-  ctx.shadowBlur = 24;
-  ctx.shadowOffsetY = 6;
-  ctx.fillStyle = '#ffffff';
-  ctx.beginPath();
-  ctx.roundRect(cardX, cardY, cardW, cardH, radius);
-  ctx.fill();
-  ctx.restore();
-
-  ctx.save();
-  ctx.beginPath();
-  ctx.roundRect(cardX, cardY, cardW, cardH, radius);
-  ctx.clip();
-  if (photo) {
-    drawImageCover(ctx, photo, cardX, cardY, cardW, cardH, ambassador.framing);
-  } else {
-    drawPhotoPlaceholder(ctx, cardX, cardY, cardW, cardH, 'Ambassador Photo');
-  }
-  ctx.restore();
-
-  ctx.save();
-  ctx.strokeStyle = tabData.themeColor;
-  ctx.lineWidth = borderW;
-  ctx.beginPath();
-  ctx.roundRect(
-    cardX + borderW / 2,
-    cardY + borderW / 2,
-    cardW - borderW,
-    cardH - borderW,
-    radius - 3,
-  );
-  ctx.stroke();
-  ctx.restore();
+  drawGlowingPortraitCard(ctx, assets, photo, {
+    x: cardX,
+    y: cardY,
+    w: cardW,
+    h: cardH,
+    pad: 13,
+    outerRadius: 20,
+    innerRadius: 8,
+    themeColor: tabData.themeColor,
+    framing: ambassador.framing,
+    placeholderLabel: 'Ambassador Photo',
+  });
 
   const rightX = 622;
   const maxColW = 398;
